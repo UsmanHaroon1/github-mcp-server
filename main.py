@@ -9,15 +9,18 @@ import httpx
 import uvicorn
 from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.server import TransportSecuritySettings
 from starlette.applications import Starlette
 from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 load_dotenv()
 
-mcp = FastMCP("GitHub MCP Server")
+mcp = FastMCP(
+    "GitHub MCP Server",
+    transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+)
 
 
 class BearerAuthMiddleware(BaseHTTPMiddleware):
@@ -306,5 +309,4 @@ if __name__ == "__main__":
     port = int(os.getenv("PORT", 7860))
     app = mcp.sse_app()
     app.add_middleware(BearerAuthMiddleware)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["*"])
     uvicorn.run(app, host="0.0.0.0", port=port, forwarded_allow_ips="*")
