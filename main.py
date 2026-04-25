@@ -11,6 +11,7 @@ from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
 from starlette.applications import Starlette
 from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
@@ -305,4 +306,5 @@ if __name__ == "__main__":
     port = int(os.getenv("PORT", 7860))
     app = mcp.sse_app()
     app.add_middleware(BearerAuthMiddleware)
-    uvicorn.run(app, host="0.0.0.0", port=port)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["*"])
+    uvicorn.run(app, host="0.0.0.0", port=port, forwarded_allow_ips="*")
