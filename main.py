@@ -23,14 +23,14 @@ mcp = FastMCP(
 )
 
 
-class BearerAuthMiddleware(BaseHTTPMiddleware):
+class ApiKeyMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         api_key = os.getenv("MCP_API_KEY")
         if not api_key:
             return JSONResponse({"error": "Server misconfigured: MCP_API_KEY not set"}, status_code=500)
 
-        auth = request.headers.get("Authorization", "")
-        if not auth.startswith("Bearer ") or auth[len("Bearer "):] != api_key:
+        token = request.headers.get("x-api-key", "")
+        if token != api_key:
             return JSONResponse({"error": "Unauthorized"}, status_code=401)
 
         return await call_next(request)
@@ -307,6 +307,6 @@ async def get_total_commits(username: str) -> dict:
 
 if __name__ == "__main__":
     port = int(os.getenv("PORT", 7860))
-    app = mcp.sse_app()
-    app.add_middleware(BearerAuthMiddleware)
+    app = mcp.http_app()
+    app.add_middleware(ApiKeyMiddleware)
     uvicorn.run(app, host="0.0.0.0", port=port, forwarded_allow_ips="*")
