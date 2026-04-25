@@ -7,13 +7,16 @@ Secured with a bearer token — set MCP_API_KEY in your environment.
 import os
 import httpx
 import uvicorn
+from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.server import TransportSecuritySettings
 from starlette.applications import Starlette
+from starlette.middleware import Middleware
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
+from starlette.routing import Mount
 
 load_dotenv()
 
@@ -307,6 +310,21 @@ async def get_total_commits(username: str) -> dict:
 
 if __name__ == "__main__":
     port = int(os.getenv("PORT", 7860))
-    app = mcp.http_app()
-    app.add_middleware(ApiKeyMiddleware)
+    sse = mcp.sse_app()
+    http = mcp.streamable_http_app()
+
+    @asynccontextmanager
+    async def lifespan(app):
+        async with sse.router.lifespan_context(sse):
+            async with http.router.lifespan_context(http):
+                yield
+
+    app = Starlette(
+        routes=[
+            Mount("/mcp", app=http),
+            Mount("/", app=sse),
+        ],
+        middleware=[Middleware(ApiKeyMiddleware)],
+        lifespan=lifespan,
+    )
     uvicorn.run(app, host="0.0.0.0", port=port, forwarded_allow_ips="*")
